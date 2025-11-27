@@ -1,0 +1,164 @@
+[project]
+name = "sentry-self-hosted"
+description = "Sentry self-hosted on Railway with private networking and Railway bucket-backed storage."
+
+[variables]
+SENTRY_EVENT_RETENTION_DAYS = "90"
+POSTGRES_USER = "sentry"
+POSTGRES_DB = "sentry"
+POSTGRES_PASSWORD = "${{ secret(32) }}"
+SENTRY_SECRET_KEY = "${{ secret(64) }}"
+MAIL_DOMAIN = ""
+
+# Provision a native Railway bucket for filestore/nodestore.
+[plugins.bucket]
+type = "bucket"
+
+[[services]]
+name = "postgres"
+path = "services/postgres"
+[services.env]
+POSTGRES_DB = "${{ POSTGRES_DB }}"
+POSTGRES_USER = "${{ POSTGRES_USER }}"
+POSTGRES_PASSWORD = "${{ POSTGRES_PASSWORD }}"
+[services.volumes]
+data = "/var/lib/postgresql/data"
+
+[[services]]
+name = "redis"
+path = "services/redis"
+[services.volumes]
+data = "/data"
+
+[[services]]
+name = "kafka"
+path = "services/kafka"
+[services.volumes]
+data = "/var/lib/kafka/data"
+log = "/var/lib/kafka/log"
+
+[[services]]
+name = "clickhouse"
+path = "services/clickhouse"
+[services.env]
+MAX_MEMORY_USAGE_RATIO = "0.3"
+[services.volumes]
+data = "/var/lib/clickhouse"
+log = "/var/log/clickhouse-server"
+
+[[services]]
+name = "memcached"
+path = "services/memcached"
+
+[[services]]
+name = "snuba-api"
+path = "services/snuba-api"
+[services.env]
+CLICKHOUSE_HOST = "clickhouse.${{ RAILWAY_PRIVATE_DOMAIN }}"
+DEFAULT_BROKERS = "kafka.${{ RAILWAY_PRIVATE_DOMAIN }}:9092"
+REDIS_HOST = "redis.${{ RAILWAY_PRIVATE_DOMAIN }}"
+
+[[services]]
+name = "snuba-consumers"
+path = "services/snuba-consumers"
+[services.env]
+CLICKHOUSE_HOST = "clickhouse.${{ RAILWAY_PRIVATE_DOMAIN }}"
+DEFAULT_BROKERS = "kafka.${{ RAILWAY_PRIVATE_DOMAIN }}:9092"
+REDIS_HOST = "redis.${{ RAILWAY_PRIVATE_DOMAIN }}"
+
+[[services]]
+name = "symbolicator"
+path = "services/symbolicator"
+[services.env]
+SYMBOLICATOR_STATSD_ADDR = "${{ STATSD_ADDR }}"
+SYMBOLICATOR_SENTRY_DSN = ""
+[services.volumes]
+data = "/data"
+
+[[services]]
+name = "relay"
+path = "services/relay"
+[services.env]
+RELAY_UPSTREAM_URL = "http://sentry-web.${{ RAILWAY_PRIVATE_DOMAIN }}:9000/"
+RELAY_REDIS_HOST = "redis.${{ RAILWAY_PRIVATE_DOMAIN }}"
+RELAY_KAFKA_BROKERS = "kafka.${{ RAILWAY_PRIVATE_DOMAIN }}:9092"
+RELAY_PORT = "3000"
+RELAY_PROCESSING = "true"
+[services.volumes]
+credentials = "/work/.relay"
+
+[[services]]
+name = "sentry-web"
+path = "services/sentry-web"
+[services.env]
+POSTGRES_HOST = "postgres.${{ RAILWAY_PRIVATE_DOMAIN }}"
+POSTGRES_PORT = "5432"
+POSTGRES_DB = "${{ POSTGRES_DB }}"
+POSTGRES_USER = "${{ POSTGRES_USER }}"
+POSTGRES_PASSWORD = "${{ POSTGRES_PASSWORD }}"
+REDIS_HOST = "redis.${{ RAILWAY_PRIVATE_DOMAIN }}"
+MEMCACHED_HOST = "memcached.${{ RAILWAY_PRIVATE_DOMAIN }}"
+KAFKA_BOOTSTRAP_SERVERS = "kafka.${{ RAILWAY_PRIVATE_DOMAIN }}:9092"
+SNUBA_API_URL = "http://snuba-api.${{ RAILWAY_PRIVATE_DOMAIN }}:1218"
+SYMBOLICATOR_URL = "http://symbolicator.${{ RAILWAY_PRIVATE_DOMAIN }}:3021"
+SENTRY_WEB_PORT = "9000"
+SENTRY_SECRET_KEY = "${{ SENTRY_SECRET_KEY }}"
+SENTRY_INTERNAL_URL = "http://sentry-web.${{ RAILWAY_PRIVATE_DOMAIN }}:9000"
+S3_ENDPOINT = "${{ Bucket.ENDPOINT }}"
+S3_ACCESS_KEY = "${{ Bucket.ACCESS_KEY_ID }}"
+S3_SECRET_KEY = "${{ Bucket.SECRET_ACCESS_KEY }}"
+S3_BUCKET = "${{ Bucket.NAME }}"
+S3_REGION = "${{ Bucket.REGION }}"
+SENTRY_MAIL_HOST = "${{ MAIL_DOMAIN }}"
+
+[[services]]
+name = "sentry-worker"
+path = "services/sentry-worker"
+[services.env]
+POSTGRES_HOST = "postgres.${{ RAILWAY_PRIVATE_DOMAIN }}"
+POSTGRES_PORT = "5432"
+POSTGRES_DB = "${{ POSTGRES_DB }}"
+POSTGRES_USER = "${{ POSTGRES_USER }}"
+POSTGRES_PASSWORD = "${{ POSTGRES_PASSWORD }}"
+REDIS_HOST = "redis.${{ RAILWAY_PRIVATE_DOMAIN }}"
+MEMCACHED_HOST = "memcached.${{ RAILWAY_PRIVATE_DOMAIN }}"
+KAFKA_BOOTSTRAP_SERVERS = "kafka.${{ RAILWAY_PRIVATE_DOMAIN }}:9092"
+SNUBA_API_URL = "http://snuba-api.${{ RAILWAY_PRIVATE_DOMAIN }}:1218"
+SYMBOLICATOR_URL = "http://symbolicator.${{ RAILWAY_PRIVATE_DOMAIN }}:3021"
+SENTRY_SECRET_KEY = "${{ SENTRY_SECRET_KEY }}"
+S3_ENDPOINT = "${{ Bucket.ENDPOINT }}"
+S3_ACCESS_KEY = "${{ Bucket.ACCESS_KEY_ID }}"
+S3_SECRET_KEY = "${{ Bucket.SECRET_ACCESS_KEY }}"
+S3_BUCKET = "${{ Bucket.NAME }}"
+S3_REGION = "${{ Bucket.REGION }}"
+
+[[services]]
+name = "sentry-cron"
+path = "services/sentry-cron"
+[services.env]
+POSTGRES_HOST = "postgres.${{ RAILWAY_PRIVATE_DOMAIN }}"
+POSTGRES_PORT = "5432"
+POSTGRES_DB = "${{ POSTGRES_DB }}"
+POSTGRES_USER = "${{ POSTGRES_USER }}"
+POSTGRES_PASSWORD = "${{ POSTGRES_PASSWORD }}"
+REDIS_HOST = "redis.${{ RAILWAY_PRIVATE_DOMAIN }}"
+MEMCACHED_HOST = "memcached.${{ RAILWAY_PRIVATE_DOMAIN }}"
+KAFKA_BOOTSTRAP_SERVERS = "kafka.${{ RAILWAY_PRIVATE_DOMAIN }}:9092"
+SNUBA_API_URL = "http://snuba-api.${{ RAILWAY_PRIVATE_DOMAIN }}:1218"
+SYMBOLICATOR_URL = "http://symbolicator.${{ RAILWAY_PRIVATE_DOMAIN }}:3021"
+SENTRY_SECRET_KEY = "${{ SENTRY_SECRET_KEY }}"
+S3_ENDPOINT = "${{ Bucket.ENDPOINT }}"
+S3_ACCESS_KEY = "${{ Bucket.ACCESS_KEY_ID }}"
+S3_SECRET_KEY = "${{ Bucket.SECRET_ACCESS_KEY }}"
+S3_BUCKET = "${{ Bucket.NAME }}"
+S3_REGION = "${{ Bucket.REGION }}"
+
+[[services]]
+name = "nginx"
+path = "services/nginx"
+[services.env]
+RELAY_HOST = "relay.${{ RAILWAY_PRIVATE_DOMAIN }}"
+RELAY_PORT = "3000"
+SENTRY_WEB_HOST = "sentry-web.${{ RAILWAY_PRIVATE_DOMAIN }}"
+SENTRY_WEB_PORT = "9000"
+NGINX_LISTEN = "80"

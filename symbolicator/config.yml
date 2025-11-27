@@ -1,0 +1,10 @@
+cache_dir: "/data"
+bind: "0.0.0.0:3021"
+logging:
+  level: "warn"
+
+sentry_dsn: "${SYMBOLICATOR_SENTRY_DSN:-}"
+
+metrics:
+  statsd: "${SYMBOLICATOR_STATSD_ADDR:-}"
+  prefix: "sentry.symbolicator"
